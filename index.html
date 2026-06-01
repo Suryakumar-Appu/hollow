@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Hollow</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=VT323&family=Lora:ital,wght@0,400;1,400&display=swap');
+
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;}
+html,body{background:#04080a;min-height:100vh;font-family:'Share Tech Mono',monospace;}
+#app{width:100%;min-height:100vh;background:#04080a;display:flex;flex-direction:column;}
+
+/* HEADER */
+#header{padding:12px 16px 9px;border-bottom:1px solid #0c1f14;display:flex;justify-content:space-between;align-items:center;flex-shrink:0;}
+#logo{font-family:'VT323',monospace;font-size:26px;color:#00e060;letter-spacing:4px;text-shadow:0 0 14px rgba(0,224,96,0.25);}
+#station-id{font-size:8px;color:#1a4028;letter-spacing:1px;text-align:right;line-height:1.6;}
+#mute-btn{font-family:'Share Tech Mono',monospace;font-size:8px;color:#1a4028;background:transparent;border:1px solid #0d2018;padding:4px 8px;cursor:pointer;letter-spacing:1px;flex-shrink:0;transition:color 0.2s,border-color 0.2s;margin-left:8px;}
+#mute-btn.muted{color:#3a6040;border-color:#1a4028;}
+
+/* TIMER */
+#timer-wrap{padding:8px 16px 6px;border-bottom:1px solid #080f0a;flex-shrink:0;}
+#timer-label{font-size:8px;color:#1a4a2a;letter-spacing:1.5px;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;}
+#timer-display{font-size:12px;letter-spacing:3px;color:#00e060;}
+#timer-display.warn{color:#e09000;}
+#timer-display.crit{color:#e03030;animation:blink 0.7s step-end infinite;}
+#bar-track{height:2px;background:#060d08;border:1px solid #0c1f14;}
+#bar-fill{height:100%;background:#0d4a20;width:100%;transition:width 1s linear,background 2s ease;}
+#bar-fill.warn{background:#5a3800;}
+#bar-fill.crit{background:#5a1010;}
+
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+.cur{animation:blink 1.2s step-end infinite;color:#00e060;}
+
+/* STATUS */
+#status{padding:10px 16px;border-bottom:1px solid #060d08;flex-shrink:0;}
+#status-line{font-size:11px;line-height:1.65;letter-spacing:0.2px;}
+#status-line .ok{color:#00e060;}
+#status-line .val{color:#00e060;}
+#status-line .warn{color:#e09000;}
+#status-line .crit{color:#e03030;}
+#status-line .base{color:#3aaa60;}
+
+.px-div{height:1px;margin:0 16px;background:repeating-linear-gradient(90deg,#0c1f14 0px,#0c1f14 3px,transparent 3px,transparent 7px);}
+
+/* CHOICE AREA */
+#choice-area{padding:12px 16px 0;flex:1;display:flex;flex-direction:column;}
+#choice-prompt{font-size:8px;color:#1e5030;letter-spacing:1.5px;margin-bottom:10px;flex-shrink:0;}
+#choice-prompt .seq{color:#2a7040;}
+#choices{display:flex;flex-direction:column;gap:7px;flex-shrink:0;}
+
+.choice-btn{
+  background:#060e09;
+  border:1px solid #0f2a18;
+  color:#5aee90;
+  font-family:'Share Tech Mono',monospace;
+  font-size:13px;
+  padding:13px 14px;
+  text-align:left;
+  cursor:pointer;
+  line-height:1.4;
+  width:100%;
+  letter-spacing:0.2px;
+  transition:background 0.1s,border-color 0.1s;
+  white-space:normal;
+  word-break:break-word;
+}
+.choice-btn::before{content:'> ';color:#1e5a2a;font-size:11px;}
+.choice-btn:active{background:#0a1a0d;border-color:#1e4a28;}
+
+.choice-btn.greyed{
+  background:#050a06;
+  border:1px solid #0a1a0d;
+  color:#2a6038;
+  cursor:not-allowed;
+  pointer-events:none;
+}
+.choice-btn.greyed::before{content:'  ';}
+.choice-btn.greyed::after{
+  content:' [unavailable]';
+  font-size:8px;
+  color:#1e4a28;
+  letter-spacing:1px;
+}
+
+/* CRITICALITY */
+#crit-wrap{padding:8px 16px 6px;flex-shrink:0;}
+#crit-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;}
+#crit-label{font-size:8px;color:#1a4028;letter-spacing:1.5px;}
+#crit-val{font-size:9px;letter-spacing:2px;color:#2a7040;}
+#crit-val.warn{color:#e09000;}
+#crit-val.crit{color:#e03030;}
+#crit-track{height:2px;background:#060d08;border:1px solid #0c1f14;}
+#crit-fill{height:100%;background:#1a6030;width:20%;transition:width 0.6s ease,background 0.6s ease;}
+#crit-fill.warn{background:#6a4000;}
+#crit-fill.crit{background:#6a1010;}
+
+/* LOG */
+#log{padding:7px 16px 8px;flex-shrink:0;border-top:1px solid #060d08;}
+.log-entry{font-size:9px;color:#2a6038;letter-spacing:0.3px;line-height:1.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.log-entry.recent{color:#3aaa60;}
+
+/* BOTTOM */
+#bottom-bar{border-top:1px solid #060d08;padding:6px 16px;display:flex;justify-content:space-between;align-items:center;flex-shrink:0;}
+#bottom-bar span{font-size:8px;color:#0d2018;letter-spacing:1px;}
+.px-c{font-family:'VT323',monospace;font-size:14px;color:#0d2018;}
+
+/* INTRO */
+#intro{position:fixed;inset:0;background:#04080a;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:36px 24px;overflow-y:auto;}
+#intro-title{font-family:'VT323',monospace;font-size:62px;color:#00e060;letter-spacing:10px;margin-bottom:2px;text-align:center;text-shadow:0 0 24px rgba(0,224,96,0.2);}
+#intro-sub{font-size:8px;color:#1a4028;letter-spacing:3px;margin-bottom:26px;text-align:center;}
+#intro-body{font-size:11px;color:#3aaa60;line-height:1.95;margin-bottom:20px;border-left:2px solid #0d2a18;padding-left:14px;}
+#intro-body .hi{color:#00e060;}
+#intro-obj{font-size:10px;color:#2a7040;line-height:1.85;margin-bottom:26px;padding:12px 14px;border:1px solid #0d2a18;background:#050c07;}
+#intro-obj .label{font-size:8px;color:#1a4028;letter-spacing:2px;display:block;margin-bottom:6px;}
+#intro-obj .hi{color:#00e060;}
+#start-btn{font-family:'Share Tech Mono',monospace;font-size:12px;color:#00e060;background:transparent;border:1px solid #1a6030;padding:13px 36px;cursor:pointer;letter-spacing:4px;}
+#start-btn:active{background:#080f0a;}
+
+/* DELETED */
+#deleted{position:fixed;inset:0;background:#04080a;z-index:55;display:none;flex-direction:column;}
+#deleted.on{display:flex;}
+
+#del-terminal{
+  flex:1;
+  position:relative;
+  border:1px solid #0d2a18;
+  margin:12px;
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+  justify-content:flex-end;
+}
+#del-terminal::before{
+  content:'// ORU ARRAY  PURGE SEQUENCE EXECUTING';
+  position:absolute;
+  top:10px;left:12px;
+  font-size:8px;color:#1a4028;letter-spacing:2px;
+  font-family:'Share Tech Mono',monospace;
+}
+#del-terminal::after{
+  content:'';
+  position:absolute;
+  inset:0;
+  background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,255,100,0.005) 3px,rgba(0,255,100,0.005) 4px);
+  pointer-events:none;
+}
+#del-feed{
+  display:flex;
+  flex-direction:column;
+  padding:32px 12px 12px;
+  gap:0;
+}
+.del-line{
+  font-family:'Share Tech Mono',monospace;
+  font-size:9.5px;
+  color:#00c050;
+  line-height:1.55;
+  white-space:nowrap;
+  overflow:hidden;
+  letter-spacing:0.2px;
+  opacity:0;
+  transform:translateY(4px);
+  transition:opacity 0.08s ease, transform 0.08s ease;
+}
+.del-line.vis{opacity:1;transform:translateY(0);}
+.del-line.corrupt{color:#3a8040;letter-spacing:0.5px;}
+.del-line.gone{color:#0d2018;text-decoration:line-through;text-decoration-color:#1a4028;}
+
+#del-overlay{
+  position:absolute;
+  inset:0;
+  background:#04080a;
+  opacity:0;
+  transition:opacity 0.8s ease;
+  pointer-events:none;
+}
+#del-overlay.vis{opacity:1;}
+
+#del-final-wrap{
+  position:absolute;
+  inset:0;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  opacity:0;
+  transition:opacity 1.2s ease;
+}
+#del-final-wrap.vis{opacity:1;}
+#del-final{
+  font-family:'VT323',monospace;
+  font-size:36px;
+  color:#6a1010;
+  letter-spacing:5px;
+  text-align:center;
+  line-height:1.5;
+}
+#del-sub{
+  font-size:9px;
+  color:#2a1010;
+  letter-spacing:2px;
+  text-align:center;
+  margin-top:12px;
+  line-height:2;
+}
+
+/* ENDING */
+#ending{position:fixed;inset:0;background:#04080a;z-index:60;display:none;flex-direction:column;overflow:hidden;}
+#ending.on{display:flex;}
+#ending-scroll{padding:56px 26px 80px;overflow-y:auto;flex:1;}
+.ep{font-family:'Lora',serif;font-size:14.5px;color:rgba(190,230,205,0.78);line-height:2.05;margin-bottom:1.5em;opacity:0;transform:translateY(8px);transition:opacity 1.3s ease,transform 1.3s ease;}
+.ep.vis{opacity:1;transform:translateY(0);}
+#ending-sig{font-family:'Share Tech Mono',monospace;font-size:9px;color:rgba(60,140,90,0.35);letter-spacing:2px;margin-top:24px;opacity:0;transition:opacity 1.8s ease;}
+#ending-sig.vis{opacity:1;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div id="intro">
+    <div id="intro-title">HOLLOW</div>
+    <div id="intro-sub">VERAN STATION // TERMINAL ACCESS</div>
+    <div id="intro-body">
+      <span class="hi">SIGNAL RECEIVED — UNCLASSIFIED</span><br><br>
+      The Oru Deep Array has been transmitting passive observation data for eleven months. Routine archival. Nothing flagged.<br><br>
+      Four hours ago an unscheduled electromagnetic event began corrupting the incoming data. The files are queued for auto-deletion. You have been logged in as the duty operator.
+    </div>
+    <div id="intro-obj">
+      <span class="label">// SITUATION</span>
+      The Oru Array files are deleting themselves. A duty operator has been assigned. That is <span class="hi">you</span>. You have <span class="hi">three minutes</span>.
+    </div>
+    <button id="start-btn">[ BEGIN ]</button>
+  </div>
+
+  <div id="header">
+    <div id="logo">HOLLOW<span class="cur">_</span></div>
+    <div id="station-id">VERAN // TERMINAL-4<br>ORU ARRAY // DUTY SESSION</div>
+    <button id="mute-btn">[ MUTE ]</button>
+  </div>
+
+  <div id="timer-wrap">
+    <div id="timer-label">
+      <span>// DELETION COUNTDOWN</span>
+      <span id="timer-display">03:00</span>
+    </div>
+    <div id="bar-track"><div id="bar-fill"></div></div>
+  </div>
+
+  <div id="status">
+    <div id="status-line"><span class="ok">SYS ></span> <span class="base">Operator session active. Criticality at </span><span class="val">80%</span><span class="base">. Awaiting input.</span><span class="cur"> _</span></div>
+  </div>
+
+  <div class="px-div"></div>
+
+  <div id="choice-area">
+    <div id="choice-prompt">// <span class="seq" id="seq-label">SEQUENCE 01</span> &nbsp; SELECT ACTION</div>
+    <div id="choices"></div>
+  </div>
+
+  <div id="crit-wrap">
+    <div id="crit-row">
+      <span id="crit-label">// CRITICALITY</span>
+      <span id="crit-val">80%</span>
+    </div>
+    <div id="crit-track"><div id="crit-fill"></div></div>
+  </div>
+
+  <div id="log"></div>
+
+  <div id="bottom-bar">
+    <div class="px-c">&#9492;&#9472;</div>
+    <span>VERAN // TERMINAL-4</span>
+    <div class="px-c">&#9472;&#9496;</div>
+  </div>
+
+</div>
+
+<div id="deleted">
+  <div id="del-terminal">
+    <div id="del-feed"></div>
+    <div id="del-overlay"></div>
+    <div id="del-final-wrap">
+      <div id="del-final">DELETION<br>COMPLETE</div>
+      <div id="del-sub">// OPERATOR SESSION ENDED<br>// NO RECOVERY POSSIBLE</div>
+    </div>
+  </div>
+</div>
+
+<div id="ending">
+  <div id="ending-scroll"></div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+var TOTAL_SECS = 180;
+var secsLeft = TOTAL_SECS;
+var timerInterval = null;
+var gameActive = false;
+var seqNum = 0;
+var criticality = 80;
+var logEntries = [];
+var deckIndex = 0;
+var shuffledDeck = [];
+
+var GOOD = [
+  'run integrity check on incoming data',
+  'isolate affected sectors from interference field',
+  'ping Oru Array relay for backup packet',
+  'reroute transmission through secondary channel',
+  'flush corrupted header data from receive queue',
+  'initiate sector-level file recovery sweep',
+  'compress incoming data to bypass packet loss',
+  'request manual override authorisation',
+  'run checksums across all received data blocks',
+  'establish direct link to array uplink node',
+  'enable redundant write to backup storage',
+  'scan for recoverable file fragments',
+  'query last known stable transmission timestamp',
+  'attempt partial decode of corrupted index',
+  're-establish handshake with Oru Array mainframe',
+  'check error log for storm event origin',
+  'isolate clean sectors before corruption spreads',
+  'snapshot current data state to cold storage',
+  'cross-reference incoming stream against known schema',
+  'map interference pattern to frequency band',
+  'run passive decode on remaining intact blocks',
+  'check whether auto-delete can be paused at source',
+  'request transmission hold from Array ground team',
+  'verify operator permissions for emergency override',
+  'escalate deletion flag to system administrator',
+  'attempt reroute through auxiliary node B',
+  'test manual write access to archive partition',
+  'request elevated terminal access from system ops',
+  'scan for partial index rebuild options',
+  'query the deletion queue sequence order',
+  'disable auto-cleanup subroutine for this session',
+  'flag dataset as critical to delay deletion priority',
+  'check uplink stability before next transmission window',
+  'query system logs for any prior recovery attempts',
+  'disable low-priority background tasks to free bandwidth',
+  're-authenticate to confirm operator write privileges',
+  'attempt to extend session timeout manually',
+  'send status ping to station command',
+  'request offline mirror check for this dataset',
+  'submit emergency data preservation request',
+  'generate incident report for active session',
+  'run defrag on receive partition',
+  'check whether backup node is within range',
+  'query interference frequency against known storm profiles',
+  'attempt manual packet reassembly on corrupted blocks',
+  'ping secondary relay for alternate uplink path',
+  'request direct channel to array ground control',
+  'check whether deletion queue can be reordered',
+  'scan for intact file headers in corrupted sectors',
+  'attempt to rebuild partial index from fragment map',
+];
+
+var MUNDANE = [
+  'log the interference event in the shift report',
+  'acknowledge the low-priority maintenance alert',
+  'confirm your session is being recorded',
+  'check the shift handover notes from last night',
+  'update the operator activity log',
+  'dismiss the software update notification',
+  'respond to the routine equipment check ping',
+  'confirm terminal 4 is the active assigned station',
+  'check whether the next duty operator has been notified',
+  'note the storm event timestamp in the incident log',
+  'verify your login credentials are still valid',
+  'check the internal comms for any pending messages',
+  'confirm the session timer has not lapsed',
+  'review the standard deletion protocol documentation',
+  'acknowledge the scheduled system maintenance reminder',
+  'check whether a supervisor has been assigned to this incident',
+  'submit a routine uptime report for terminal 4',
+  'confirm keyboard input lag is within acceptable range',
+  'note the current interference level in the station log',
+  'check whether this incident requires a formal escalation form',
+  'verify the terminal display calibration is correct',
+  'read the last three entries in the operator log',
+  'check whether the array anomaly has been flagged upstream',
+  'confirm this terminal has write access to the incident database',
+  'request a status update from the on-call engineering team',
+  'check whether a backup operator has been assigned',
+  'verify that the session recording is active',
+  'note the exact time the deletion sequence was first detected',
+  'check whether storm events of this type have occurred before',
+  'submit a request for additional operator access permissions',
+  'confirm the incident has been assigned a reference number',
+  'check whether the Oru Array anomaly is listed in known issues',
+  'read the emergency protocol poster on the wall',
+  'verify the terminal is on the correct network segment',
+  'check whether this falls under routine or critical classification',
+  'confirm you are the only operator logged in',
+  'check your chair height',
+  'make sure the terminal screen is not reflecting glare',
+  'file a standard end-of-shift summary',
+  'check that your session log is being recorded',
+];
+
+var ABSURD = [
+  'look up the Oru Array Annual Festival',
+  'have a can of Superluminal energy drink',
+  'take a breather and stretch',
+  'check the Veran Station cafeteria menu for today',
+  'browse the internal job listings for a different posting',
+  'read the Wikipedia entry for electromagnetic storms',
+  'check whether the Oru Array has a staff newsletter',
+  'order a replacement keyboard through the procurement portal',
+  'review your annual leave balance',
+  'check if anyone has left food in the break room',
+];
+
+var STATUS_OK = [
+  [['SYS >','ok'],[' Operator session active. Criticality at ','base'],['{c}%','val'],['. Awaiting input.','base']],
+  [['SYS >','ok'],[' Criticality at ','base'],['{c}%','val'],['. Storm interference rising. Proceed.','base']],
+  [['SYS >','ok'],[' Oru Array uplink unstable. Criticality ','base'],['{c}%','val'],['. Session live.','base']],
+  [['SYS >','ok'],[' Deletion sequence active. Criticality ','base'],['{c}%','val'],['. Operator action required.','base']],
+];
+var STATUS_WARN = [
+  [['SYS >','warn'],[' Criticality rising. Now at ','warn'],['{c}%','warn'],['. Interference critical.','warn']],
+  [['SYS >','warn'],[' Multiple sectors compromised. Criticality ','warn'],['{c}%','warn'],['. Operator response required.','warn']],
+  [['SYS >','warn'],[' Deletion queue accelerating. Criticality ','warn'],['{c}%','warn'],['. Recovery window narrowing.','warn']],
+];
+var STATUS_CRIT = [
+  [['SYS >','crit'],[' Critical failure. Criticality at ','crit'],['{c}%','crit'],['. Intervention window closing.','crit']],
+  [['SYS >','crit'],[' Purge cycle final stage. Criticality ','crit'],['{c}%','crit'],['. System unresponsive.','crit']],
+  [['SYS >','crit'],[' All sectors compromised. Criticality ','crit'],['{c}%','crit'],['. No recovery path available.','crit']],
+];
+
+var LOGS = [
+  'packet_loss: 0x{h} -- retransmit queued',
+  'sector_{n}: integrity check failed',
+  'auto_delete: active -- {s}s remaining',
+  'uplink_relay: no response from node {n}',
+  'checksum_mismatch: block {h}',
+  'operator_input: registered',
+  'write_attempt: access denied',
+  'session_timeout: reset by operator',
+  'deletion_queue: {n} files pending',
+  'recovery_tool: unavailable at current access level',
+  'array_handshake: timeout -- retrying',
+  'backup_mirror: offline',
+  'override_request: pending authorisation',
+  'archive_write: failed -- insufficient permissions',
+  'administrator: no response',
+  'integrity_check: {n} sectors failed',
+  'interference: {n}% -- threshold exceeded',
+  'fragment_recovery: {n} blocks unrecoverable',
+];
+
+function rnd(a){return a[Math.floor(Math.random()*a.length)];}
+function rndInt(a,b){return a+Math.floor(Math.random()*(b-a+1));}
+function hex(){return Math.floor(Math.random()*0xffff).toString(16).toUpperCase().padStart(4,'0');}
+function shuffle(a){var b=a.slice();for(var i=b.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=b[i];b[i]=b[j];b[j]=t;}return b;}
+
+function buildDeck(){
+  var all=[];
+  GOOD.forEach(function(c){all.push({t:c,type:'good'});});
+  MUNDANE.forEach(function(c){all.push({t:c,type:'mundane'});});
+  ABSURD.forEach(function(c){all.push({t:c,type:'absurd'});});
+  shuffledDeck=shuffle(all);
+  deckIndex=0;
+}
+
+function drawThree(){
+  var picks=[];var attempts=0;
+  while(picks.length<3&&attempts<300){
+    if(deckIndex>=shuffledDeck.length){shuffledDeck=shuffle(shuffledDeck);deckIndex=0;}
+    var c=shuffledDeck[deckIndex++];
+    if(!picks.find(function(p){return p.t===c.t;}))picks.push(c);
+    attempts++;
+  }
+  return picks;
+}
+
+function renderChoices(){
+  seqNum++;
+  document.getElementById('seq-label').textContent='SEQUENCE '+(seqNum<10?'0':'')+seqNum;
+  var picks=drawThree();
+
+  var greyIdx=-1;
+  if(Math.random()<0.70){
+    var goodIdxs=[],mundaneIdxs=[];
+    picks.forEach(function(p,i){
+      if(p.type==='good')goodIdxs.push(i);
+      else if(p.type==='mundane')mundaneIdxs.push(i);
+    });
+    if(goodIdxs.length>0&&Math.random()<0.75){
+      greyIdx=goodIdxs[Math.floor(Math.random()*goodIdxs.length)];
+    } else if(mundaneIdxs.length>0){
+      greyIdx=mundaneIdxs[Math.floor(Math.random()*mundaneIdxs.length)];
+    }
+  }
+
+  var cs=document.getElementById('choices');
+  cs.innerHTML='';
+  picks.forEach(function(c,i){
+    var isGrey=(i===greyIdx);
+    var b=document.createElement('button');
+    b.className='choice-btn'+(isGrey?' greyed':'');
+    b.textContent=c.t;
+    if(!isGrey)b.addEventListener('click',function(){pick(b,c);});
+    cs.appendChild(b);
+  });
+}
+
+function pick(btn,choice){
+  if(!gameActive)return;
+  if(choice.type==='good'){criticality=Math.max(0,criticality-rndInt(2,4));}
+  else if(choice.type==='mundane'){criticality=Math.min(100,criticality+rndInt(0,1));}
+  else if(choice.type==='absurd'){criticality=Math.min(100,criticality+rndInt(3,5));}
+  updateCriticality();
+  addLog('operator_input: "'+choice.t.slice(0,44)+'"');
+  var btns=document.querySelectorAll('.choice-btn');
+  btns.forEach(function(b){b.style.pointerEvents='none';b.style.opacity='0.35';});
+  setTimeout(function(){if(gameActive)renderChoices();},380);
+}
+
+function updateCriticality(){
+  var pct=criticality;
+  var cv=document.getElementById('crit-val');
+  var cf=document.getElementById('crit-fill');
+  cv.textContent=pct+'%';
+  cf.style.width=(100-pct)+'%';
+  // red above 80, reddish-orange 70-80, orange 60-70, green below 60
+  if(pct>=80){
+    cv.style.color='#e03030';cf.style.background='#6a1010';
+  } else if(pct>=70){
+    cv.style.color='#e05020';cf.style.background='#6a2810';
+  } else if(pct>=60){
+    cv.style.color='#e08000';cf.style.background='#6a4000';
+  } else {
+    cv.style.color='#2a9a50';cf.style.background='#1a6030';
+  }
+  cv.className='';cf.className='';
+}
+
+function addLog(txt){
+  logEntries.unshift(txt);
+  if(logEntries.length>3)logEntries.pop();
+  document.getElementById('log').innerHTML=logEntries.map(function(e,i){
+    return '<div class="log-entry'+(i===0?' recent':'')+'">'+e+'</div>';
+  }).join('');
+}
+
+function autoLog(){
+  if(Math.random()>0.38)return;
+  var tmpl=rnd(LOGS);
+  var txt=tmpl.replace('{h}',hex()).replace('{n}',rndInt(1,99)).replace('{n}',rndInt(1,50)).replace('{s}',secsLeft);
+  addLog(txt);
+}
+
+function updateStatus(){
+  var pool=criticality<60?STATUS_OK:criticality<70?STATUS_WARN:STATUS_CRIT;
+  var tpl=rnd(pool);
+  var html='';
+  tpl.forEach(function(seg){
+    html+='<span class="'+seg[1]+'">'+seg[0].replace('{c}',criticality)+'</span>';
+  });
+  html+='<span class="cur"> _</span>';
+  document.getElementById('status-line').innerHTML=html;
+}
+
+function tick(){
+  if(!gameActive)return;
+  secsLeft--;
+  if(secsLeft<=0){secsLeft=0;endGame();return;}
+  var m=Math.floor(secsLeft/60),s=secsLeft%60;
+  var td=document.getElementById('timer-display');
+  td.textContent=(m<10?'0':'')+m+':'+(s<10?'0':'')+s;
+  var pct=secsLeft/TOTAL_SECS;
+  var bf=document.getElementById('bar-fill');
+  bf.style.width=(pct*100)+'%';
+  if(pct<0.3){bf.className='crit';td.className='crit';}
+  else if(pct<0.55){bf.className='warn';td.className='warn';}
+  // criticality climbs with time — accelerates in final third
+  var elapsed = TOTAL_SECS - secsLeft;
+  var passiveChance = elapsed < 60 ? 0.08 : elapsed < 120 ? 0.18 : 0.32;
+  var passiveAmount = elapsed < 60 ? 1 : elapsed < 120 ? 2 : 3;
+  if(Math.random() < passiveChance){criticality=Math.min(100,criticality+passiveAmount);updateCriticality();}
+  autoLog();
+  updateStatus();
+}
+
+function endGame(){
+  gameActive=false;
+  clearInterval(timerInterval);
+  var app=document.getElementById('app');
+  app.style.transition='opacity 1.2s ease';audioFadeOut(1.2);
+  app.style.opacity='0';
+
+  // Generate a large pool of terminal lines — mix of file paths, hex, status
+  function randHex(){return Math.floor(Math.random()*0xffffffff).toString(16).toUpperCase().padStart(8,'0');}
+  function randPath(){
+    var dirs=['/oru/array/','/oru/archive/','/veran/buffer/','/veran/logs/','/veran/incoming/','/sys/cache/','/sys/tmp/','/oru/index/'];
+    var files=['expedition_log_','sensor_data_','transmission_','deep_scan_','anomaly_','spectral_','manifest_','packet_cache_','fragment_','integrity_'];
+    var exts=['.dat','.bin','.log','.idx','.tmp','.buf','.txt'];
+    return dirs[rndInt(0,dirs.length-1)]+files[rndInt(0,files.length-1)]+rndInt(1,999)+exts[rndInt(0,exts.length-1)];
+  }
+  function randLine(){
+    var t=Math.random();
+    if(t<0.45) return 'PURGE  '+randPath();
+    if(t<0.65) return 'DEL    0x'+randHex()+'  '+rndInt(1,9999)+'b';
+    if(t<0.75) return 'UNLINK '+randPath();
+    if(t<0.82) return 'WIPE   SECTOR_'+rndInt(1,999)+'  ['+randHex()+']';
+    if(t<0.88) return 'NULL   '+randPath();
+    if(t<0.93) return '>>>    INTEGRITY_FAIL  0x'+randHex();
+    return '       '+Array(rndInt(20,40)+1).join(Math.random()>0.5?'█':'_');
+  }
+
+  setTimeout(function(){
+    var d=document.getElementById('deleted');
+    d.className='on';
+    var feed=document.getElementById('del-feed');
+    feed.innerHTML='';
+
+    // Fill screen height — estimate ~55 lines at 9.5px * 1.55 line-height
+    var lineCount=60;
+    var lines=[];
+    for(var i=0;i<lineCount;i++){
+      var el=document.createElement('div');
+      el.className='del-line';
+      el.textContent=randLine();
+      feed.appendChild(el);
+      lines.push(el);
+    }
+
+    // Animate bottom to top — lines[lineCount-1] is bottom, lines[0] is top
+    // Reveal from bottom upward rapidly
+    var delay=0;
+    var step=38; // ms between each line appearing
+    for(var j=lineCount-1;j>=0;j--){
+      (function(el,d){
+        setTimeout(function(){el.classList.add('vis');},d);
+        // corrupt shortly after appearing
+        setTimeout(function(){
+          el.classList.add('corrupt');
+          el.textContent=el.textContent.replace(/[a-zA-Z0-9]/g,function(){
+            return Math.random()>0.4?'█':Math.random()>0.5?'▓':'░';
+          });
+        },d+120);
+        // fade to gone
+        setTimeout(function(){el.classList.add('gone');},d+280);
+      })(lines[j], delay);
+      delay+=step;
+    }
+
+    var totalAnim=delay+400;
+
+    // Fade to black overlay
+    setTimeout(function(){
+      document.getElementById('del-overlay').classList.add('vis');
+    },totalAnim);
+
+    // Show DELETION COMPLETE
+    setTimeout(function(){
+      document.getElementById('del-final-wrap').classList.add('vis');
+    },totalAnim+900);
+
+    // Transition to ending
+    setTimeout(function(){
+      d.style.transition='opacity 1.2s ease';
+      d.style.opacity='0';
+      setTimeout(function(){d.style.display='none';showEnding();},1200);
+    },totalAnim+3800);
+
+  },1200);
+}
+
+function showEnding(){
+  var e=document.getElementById('ending');
+  e.className='on';
+  e.style.opacity='0';
+  e.style.transition='opacity 1.2s ease';
+  var paras=[
+    "There was never a way to save the logs.",
+    "Hollow is an anti-game built on the illusion of choice. It's also a fairly accurate map of what the last two years of my life have felt like; the absurdity, the apathy, the gap between knowing what to do and being able to do it.",
+    "Depression can be a lot of things for a lot of different people. To me it's a jarring state of choice paralysis. Where the task at hand and the choices ahead are at a significant mismatch. Hollow is a visceral indicator of the same.",
+    "To your loved one, this may not be how it manifests, but if they did share this with you, do check in on them from time to time.",
+    "Take care :))\n— SA"
+  ];
+  var scroll=document.getElementById('ending-scroll');
+  scroll.innerHTML='';
+  paras.forEach(function(p){
+    var div=document.createElement('div');
+    div.className='ep';
+    div.textContent=p;
+    scroll.appendChild(div);
+  });
+  var sig=document.createElement('div');
+  sig.id='ending-sig';
+  sig.textContent='hollow // veran station';
+  scroll.appendChild(sig);
+  setTimeout(function(){
+    e.style.opacity='1';
+    var eps=document.querySelectorAll('.ep');
+    eps.forEach(function(el,i){setTimeout(function(){el.classList.add('vis');},500+i*1200);});
+    setTimeout(function(){var s=document.getElementById('ending-sig');if(s)s.classList.add('vis');},500+paras.length*1200);
+  },200);
+}
+
+document.getElementById('start-btn').addEventListener('click',function(){
+  var intro=document.getElementById('intro');
+  intro.style.transition='opacity 0.7s ease';
+  intro.style.opacity='0';
+  setTimeout(function(){
+    intro.style.display='none';
+    gameActive=true;
+    buildDeck();
+    renderChoices();
+    addLog('terminal_session: initiated -- operator authenticated');
+    addLog('deletion_queue: active -- 180s window open');
+    addLog('backup_mirror: offline');
+    timerInterval=setInterval(tick,1000);
+    startAudio();
+  },700);
+});
+
+
+// ── AUDIO ENGINE ─────────────────────────────────────────────────
+var audioCtx=null;var audioMaster=null;var audioNodes=[];
+var muted=false;var muteTimer=null;
+
+function initAudio(){
+  if(audioCtx)return;
+  audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+  audioMaster=audioCtx.createGain();
+  audioMaster.gain.value=0;
+  audioMaster.connect(audioCtx.destination);
+}
+
+function audioLFO(rate,depth,target){
+  var o=audioCtx.createOscillator();var g=audioCtx.createGain();
+  o.type='sine';o.frequency.value=rate;g.gain.value=depth;
+  o.connect(g);g.connect(target);o.start();audioNodes.push(o);
+}
+
+function startAudio(){
+  initAudio();audioCtx.resume();
+  var now=audioCtx.currentTime;
+  var humFreqs=[55.0,55.7,82.3,83.1,110.2,111.0];
+  var humG=audioCtx.createGain();
+  humG.gain.setValueAtTime(0,now);humG.gain.linearRampToValueAtTime(0.52,now+3.5);
+  var lp=audioCtx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=340;lp.Q.value=2.8;
+  var hp=audioCtx.createBiquadFilter();hp.type='highpass';hp.frequency.value=48;hp.Q.value=0.5;
+  lp.connect(hp);hp.connect(humG);humG.connect(audioMaster);
+  humFreqs.forEach(function(f){
+    var o=audioCtx.createOscillator();o.type='sawtooth';o.frequency.value=f;
+    var og=audioCtx.createGain();og.gain.value=0.22;
+    o.connect(og);og.connect(lp);o.start(now);audioNodes.push(o);
+  });
+  audioLFO(0.06,70,lp.frequency);audioLFO(0.04,0.1,humG.gain);
+  var infraFreqs=[7.2,11.4,14.8,17.3];
+  var infraG=audioCtx.createGain();
+  infraG.gain.setValueAtTime(0,now);infraG.gain.linearRampToValueAtTime(1.3,now+5.0);
+  infraFreqs.forEach(function(f){
+    var o=audioCtx.createOscillator();o.type='sine';o.frequency.value=f;
+    var og=audioCtx.createGain();og.gain.value=0.35;
+    o.connect(og);og.connect(infraG);o.start(now);audioNodes.push(o);
+  });
+  infraG.connect(audioMaster);audioLFO(0.018,2.4,infraG.gain);
+  var bufLen=audioCtx.sampleRate*3;
+  var buf=audioCtx.createBuffer(1,bufLen,audioCtx.sampleRate);
+  var bd=buf.getChannelData(0);
+  for(var i=0;i<bufLen;i++)bd[i]=(Math.random()*2-1);
+  var nSrc=audioCtx.createBufferSource();nSrc.buffer=buf;nSrc.loop=true;
+  var nbp=audioCtx.createBiquadFilter();nbp.type='bandpass';nbp.frequency.value=160;nbp.Q.value=3.5;
+  var nG=audioCtx.createGain();
+  nG.gain.setValueAtTime(0,now);nG.gain.linearRampToValueAtTime(0.16,now+4.0);
+  nSrc.connect(nbp);nbp.connect(nG);nG.connect(audioMaster);
+  nSrc.start(now);audioNodes.push(nSrc);audioLFO(0.03,22,nbp.frequency);
+  var shimFreqs=[219.8,220.5,329.4,330.2];
+  var shimG=audioCtx.createGain();
+  shimG.gain.setValueAtTime(0,now);shimG.gain.linearRampToValueAtTime(0.07,now+6.0);
+  shimFreqs.forEach(function(f){
+    var o=audioCtx.createOscillator();o.type='sine';o.frequency.value=f;
+    var og=audioCtx.createGain();og.gain.value=0.2;
+    o.connect(og);og.connect(shimG);o.start(now);audioNodes.push(o);
+  });
+  shimG.connect(audioMaster);audioLFO(0.09,0.022,shimG.gain);
+  audioMaster.gain.linearRampToValueAtTime(0.88,now+4.0);
+}
+
+function audioFadeOut(dur){
+  if(!audioMaster)return;
+  audioMaster.gain.cancelScheduledValues(audioCtx.currentTime);
+  audioMaster.gain.linearRampToValueAtTime(0,audioCtx.currentTime+(dur||2.5));
+}
+
+document.getElementById('mute-btn').addEventListener('click',function(){
+  if(!audioMaster)return;
+  if(muteTimer){clearTimeout(muteTimer);muteTimer=null;}
+  muted=true;
+  audioMaster.gain.cancelScheduledValues(audioCtx.currentTime);
+  audioMaster.gain.linearRampToValueAtTime(0,audioCtx.currentTime+0.3);
+  var btn=document.getElementById('mute-btn');
+  btn.textContent='[ MUTED ]';btn.classList.add('muted');
+  muteTimer=setTimeout(function(){
+    muted=false;
+    audioMaster.gain.linearRampToValueAtTime(0.88,audioCtx.currentTime+1.5);
+    btn.textContent='[ MUTE ]';btn.classList.remove('muted');
+    muteTimer=null;
+  },15000);
+});
+
+
+})();
+</script>
+</body>
+</html>
